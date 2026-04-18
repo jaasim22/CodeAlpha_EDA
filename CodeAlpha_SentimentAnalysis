@@ -1,0 +1,220 @@
+# ============================================================
+# CodeAlpha Internship — Task 4: Sentiment Analysis
+# Dataset: Amazon Product Reviews (sample)
+# Author: A Jaasim Baasit
+# ============================================================
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import seaborn as sns
+from collections import Counter
+import re
+import warnings
+warnings.filterwarnings('ignore')
+
+# Install if needed: pip install textblob nltk
+from textblob import TextBlob
+import nltk
+nltk.download('stopwords', quiet=True)
+nltk.download('punkt', quiet=True)
+from nltk.corpus import stopwords
+
+# ── 1. SAMPLE DATASET ───────────────────────────────────────
+reviews = [
+    ("Absolutely love this product! Works perfectly and exceeded my expectations.", 5),
+    ("Great quality. Very happy with the purchase. Fast delivery too!", 5),
+    ("This is the best headphones I've ever bought. Amazing sound!", 5),
+    ("Really good product. Would definitely recommend to friends.", 4),
+    ("Decent product for the price. Nothing extraordinary.", 3),
+    ("It's okay. Does what it says but nothing special.", 3),
+    ("Average quality. Might return it.", 3),
+    ("Disappointed with the build quality. Feels cheap.", 2),
+    ("Not worth the price. Stopped working after a week.", 1),
+    ("Terrible product! Complete waste of money. Very unhappy.", 1),
+    ("The product broke after 2 days. Horrible experience.", 1),
+    ("Worst purchase ever. Do not buy this!", 1),
+    ("Excellent value for money. Highly satisfied!", 5),
+    ("Product arrived damaged. Customer service was unhelpful.", 2),
+    ("Pretty good overall. A few minor issues but works well.", 4),
+    ("Outstanding performance! Blew away my expectations.", 5),
+    ("Very disappointed. Looks nothing like the pictures.", 2),
+    ("Good product but shipping took too long.", 3),
+    ("Fantastic! Will definitely buy again from this seller.", 5),
+    ("The quality is mediocre. Expected better for this price.", 2),
+    ("Loved it! My whole family enjoys using it every day.", 5),
+    ("Not bad but not great either. Just average.", 3),
+    ("Brilliant product. Easy to use and works flawlessly.", 5),
+    ("Complete junk. Returned it the next day.", 1),
+    ("Surprisingly good! Exceeded my low expectations.", 4),
+]
+
+df = pd.DataFrame(reviews, columns=['review', 'rating'])
+
+print("=" * 55)
+print("   SENTIMENT ANALYSIS — AMAZON REVIEWS")
+print("=" * 55)
+print(f"Total Reviews: {len(df)}\n")
+
+# ── 2. TEXTBLOB SENTIMENT ───────────────────────────────────
+def get_sentiment(text):
+    analysis = TextBlob(text)
+    polarity = analysis.sentiment.polarity
+    subjectivity = analysis.sentiment.subjectivity
+    if polarity > 0.1:
+        label = 'Positive'
+    elif polarity < -0.1:
+        label = 'Negative'
+    else:
+        label = 'Neutral'
+    return polarity, subjectivity, label
+
+df[['polarity', 'subjectivity', 'sentiment']] = df['review'].apply(
+    lambda x: pd.Series(get_sentiment(x))
+)
+
+print("📌 Sample Results:")
+print(df[['review','rating','polarity','sentiment']].head(8).to_string(index=False))
+
+print("\n📌 Sentiment Distribution:")
+print(df['sentiment'].value_counts())
+
+print("\n📌 Average Polarity by Rating:")
+print(df.groupby('rating')['polarity'].mean().round(3))
+
+# ── 3. WORD FREQUENCY ───────────────────────────────────────
+stop_words = set(stopwords.words('english'))
+
+def clean_text(text):
+    text = re.sub(r'[^a-zA-Z\s]', '', text.lower())
+    tokens = text.split()
+    return [w for w in tokens if w not in stop_words and len(w) > 2]
+
+all_words = []
+pos_words = []
+neg_words = []
+
+for _, row in df.iterrows():
+    words = clean_text(row['review'])
+    all_words.extend(words)
+    if row['sentiment'] == 'Positive':
+        pos_words.extend(words)
+    elif row['sentiment'] == 'Negative':
+        neg_words.extend(words)
+
+top_all = Counter(all_words).most_common(15)
+top_pos  = Counter(pos_words).most_common(10)
+top_neg  = Counter(neg_words).most_common(10)
+
+print("\n📌 Top 15 Words Overall:")
+print(top_all)
+
+# ── 4. ACCURACY CHECK vs RATINGS ────────────────────────────
+df['expected'] = df['rating'].apply(
+    lambda r: 'Positive' if r >= 4 else ('Negative' if r <= 2 else 'Neutral')
+)
+accuracy = (df['sentiment'] == df['expected']).mean()
+print(f"\n📌 Sentiment vs Rating Accuracy: {accuracy*100:.1f}%")
+
+# ── 5. VISUALIZATIONS ───────────────────────────────────────
+DARK = '#0d1117'
+CARD = '#161b22'
+GREEN = '#3fb950'
+RED = '#ff7b72'
+YELLOW = '#d29922'
+BLUE = '#58a6ff'
+
+fig, axes = plt.subplots(2, 3, figsize=(18, 11))
+fig.patch.set_facecolor(DARK)
+fig.suptitle('Sentiment Analysis Dashboard — Amazon Reviews\nA Jaasim Baasit  |  CodeAlpha Internship',
+             fontsize=15, fontweight='bold', color='white', y=0.99)
+
+palette = {'Positive': GREEN, 'Neutral': YELLOW, 'Negative': RED}
+
+# Plot 1: Sentiment Distribution Pie
+ax1 = axes[0, 0]
+ax1.set_facecolor(CARD)
+counts = df['sentiment'].value_counts()
+wedge_colors = [palette[s] for s in counts.index]
+wedges, texts, autotexts = ax1.pie(
+    counts, labels=counts.index, autopct='%1.1f%%',
+    colors=wedge_colors, startangle=140,
+    textprops={'color': 'white', 'fontsize': 10},
+    wedgeprops={'edgecolor': DARK, 'linewidth': 2}
+)
+for at in autotexts: at.set_fontsize(9)
+ax1.set_title('Sentiment Distribution', color='white', fontsize=11, pad=10)
+
+# Plot 2: Polarity Score Distribution
+ax2 = axes[0, 1]
+ax2.set_facecolor(CARD)
+for sentiment, color in palette.items():
+    subset = df[df['sentiment'] == sentiment]['polarity']
+    ax2.hist(subset, bins=8, color=color, alpha=0.7, label=sentiment, edgecolor=DARK)
+ax2.axvline(0, color='white', linewidth=1.5, linestyle='--', alpha=0.5)
+ax2.set_title('Polarity Score Distribution', color='white', fontsize=11)
+ax2.set_xlabel('Polarity (-1 to +1)', color='#8b949e', fontsize=9)
+ax2.set_ylabel('Count', color='#8b949e', fontsize=9)
+ax2.tick_params(colors='white', labelsize=8)
+ax2.legend(fontsize=8, facecolor=CARD, edgecolor='none', labelcolor='white')
+for spine in ax2.spines.values(): spine.set_visible(False)
+
+# Plot 3: Rating vs Polarity
+ax3 = axes[0, 2]
+ax3.set_facecolor(CARD)
+c_list = [palette[s] for s in df['sentiment']]
+ax3.scatter(df['rating'], df['polarity'], c=c_list, s=80, alpha=0.8, edgecolors='none')
+m, b = np.polyfit(df['rating'], df['polarity'], 1)
+x = np.linspace(1, 5, 100)
+ax3.plot(x, m*x+b, color='white', linewidth=2, linestyle='--', alpha=0.6)
+ax3.set_title('Star Rating vs Polarity Score', color='white', fontsize=11)
+ax3.set_xlabel('Star Rating', color='#8b949e', fontsize=9)
+ax3.set_ylabel('Polarity', color='#8b949e', fontsize=9)
+ax3.tick_params(colors='white', labelsize=8)
+legend_p = [mpatches.Patch(color=v, label=k) for k,v in palette.items()]
+ax3.legend(handles=legend_p, fontsize=8, facecolor=CARD, edgecolor='none', labelcolor='white')
+for spine in ax3.spines.values(): spine.set_visible(False)
+
+# Plot 4: Top Positive Words
+ax4 = axes[1, 0]
+ax4.set_facecolor(CARD)
+if top_pos:
+    words_p, counts_p = zip(*top_pos)
+    ax4.barh(words_p, counts_p, color=GREEN, alpha=0.8, edgecolor='none')
+ax4.set_title('Top Words in Positive Reviews', color='white', fontsize=11)
+ax4.tick_params(colors='white', labelsize=8)
+ax4.set_xlabel('Frequency', color='#8b949e', fontsize=9)
+for spine in ax4.spines.values(): spine.set_visible(False)
+
+# Plot 5: Top Negative Words
+ax5 = axes[1, 1]
+ax5.set_facecolor(CARD)
+if top_neg:
+    words_n, counts_n = zip(*top_neg)
+    ax5.barh(words_n, counts_n, color=RED, alpha=0.8, edgecolor='none')
+ax5.set_title('Top Words in Negative Reviews', color='white', fontsize=11)
+ax5.tick_params(colors='white', labelsize=8)
+ax5.set_xlabel('Frequency', color='#8b949e', fontsize=9)
+for spine in ax5.spines.values(): spine.set_visible(False)
+
+# Plot 6: Subjectivity vs Polarity
+ax6 = axes[1, 2]
+ax6.set_facecolor(CARD)
+c_list2 = [palette[s] for s in df['sentiment']]
+ax6.scatter(df['subjectivity'], df['polarity'], c=c_list2, s=80, alpha=0.8, edgecolors='none')
+ax6.axhline(0, color='white', linewidth=1, linestyle='--', alpha=0.4)
+ax6.axvline(0.5, color='white', linewidth=1, linestyle='--', alpha=0.4)
+ax6.set_title('Subjectivity vs Polarity', color='white', fontsize=11)
+ax6.set_xlabel('Subjectivity (0=Objective, 1=Subjective)', color='#8b949e', fontsize=9)
+ax6.set_ylabel('Polarity', color='#8b949e', fontsize=9)
+ax6.tick_params(colors='white', labelsize=8)
+ax6.legend(handles=legend_p, fontsize=8, facecolor=CARD, edgecolor='none', labelcolor='white')
+for spine in ax6.spines.values(): spine.set_visible(False)
+
+plt.tight_layout()
+plt.savefig('sentiment_analysis_output.png', dpi=150, bbox_inches='tight', facecolor=DARK)
+plt.show()
+print("\n✅ Sentiment Analysis complete!")
+print("📊 Plot saved as 'sentiment_analysis_output.png'")
+print("=" * 55)
