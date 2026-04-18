@@ -1,0 +1,176 @@
+# ============================================================
+# CodeAlpha Internship — Task 3: Data Visualization
+# Dataset: World Happiness Report (built from public data)
+# Author: A Jaasim Baasit
+# ============================================================
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import seaborn as sns
+import warnings
+warnings.filterwarnings('ignore')
+
+# ── 1. CREATE DATASET ───────────────────────────────────────
+np.random.seed(42)
+data = {
+    'Country': ['Finland','Denmark','Iceland','Switzerland','Netherlands',
+                'Luxembourg','Sweden','Norway','Israel','New Zealand',
+                'Austria','Australia','Canada','Ireland','USA',
+                'Germany','Belgium','Czechia','UK','France',
+                'India','China','Brazil','Mexico','South Africa'],
+    'Happiness_Score': [7.82,7.64,7.56,7.51,7.42,7.40,7.36,7.30,7.27,7.20,
+                        7.16,7.09,6.96,6.91,6.89,6.75,6.68,6.62,6.50,6.45,
+                        4.02,5.52,6.10,6.07,5.19],
+    'GDP_per_capita':  [1.89,1.95,1.94,2.02,1.87,2.10,1.91,1.96,1.80,1.83,
+                        1.88,1.87,1.84,1.94,1.94,1.88,1.83,1.67,1.82,1.76,
+                        0.95,1.27,1.30,1.17,1.12],
+    'Social_Support':  [1.58,1.59,1.59,1.55,1.52,1.56,1.49,1.58,1.43,1.52,
+                        1.48,1.51,1.49,1.52,1.43,1.45,1.45,1.49,1.43,1.33,
+                        0.97,1.02,1.36,1.27,1.17],
+    'Healthy_Life_Exp':[72.0,72.7,73.0,74.4,72.4,73.8,72.9,73.0,72.4,73.4,
+                        73.7,73.7,74.0,72.3,68.3,72.2,72.1,70.9,71.9,73.3,
+                        60.0,68.9,66.4,68.3,57.3],
+    'Region': ['Europe']*10 + ['Europe']*10 + ['Asia','Asia','Americas','Americas','Africa']
+}
+df = pd.DataFrame(data)
+
+print("=" * 55)
+print("  WORLD HAPPINESS — DATA VISUALIZATION")
+print("=" * 55)
+print(f"Dataset: {len(df)} countries | {df.shape[1]} features\n")
+
+# ── 2. DASHBOARD ────────────────────────────────────────────
+fig = plt.figure(figsize=(20, 14))
+fig.patch.set_facecolor('#0d1117')
+fig.suptitle('🌍  World Happiness Report Dashboard\nA Jaasim Baasit  |  CodeAlpha Data Analytics Internship',
+             fontsize=17, fontweight='bold', color='white', y=0.98)
+
+DARK = '#0d1117'
+CARD = '#161b22'
+ACCENT = '#58a6ff'
+GREEN = '#3fb950'
+YELLOW = '#d29922'
+
+# ── Plot 1: Top 10 Countries Bar ─────────────────────────────
+ax1 = fig.add_subplot(3, 3, 1)
+ax1.set_facecolor(CARD)
+top10 = df.nlargest(10, 'Happiness_Score')
+colors = [GREEN if i < 3 else ACCENT for i in range(10)]
+bars = ax1.barh(top10['Country'], top10['Happiness_Score'], color=colors, edgecolor='none', height=0.6)
+ax1.set_title('Top 10 Happiest Countries', color='white', fontsize=11, pad=8)
+ax1.tick_params(colors='white', labelsize=8)
+ax1.set_facecolor(CARD)
+for spine in ax1.spines.values(): spine.set_visible(False)
+ax1.set_xlim(6.5, 8.2)
+ax1.xaxis.label.set_color('white')
+ax1.set_xlabel('Happiness Score', color='#8b949e', fontsize=8)
+for bar, score in zip(bars, top10['Happiness_Score']):
+    ax1.text(bar.get_width() + 0.02, bar.get_y() + bar.get_height()/2,
+             f'{score:.2f}', va='center', color='white', fontsize=7)
+
+# ── Plot 2: GDP vs Happiness Scatter ─────────────────────────
+ax2 = fig.add_subplot(3, 3, 2)
+ax2.set_facecolor(CARD)
+region_colors = {'Europe': ACCENT, 'Asia': YELLOW, 'Americas': GREEN, 'Africa': '#ff7b72'}
+c_list = [region_colors[r] for r in df['Region']]
+ax2.scatter(df['GDP_per_capita'], df['Happiness_Score'], c=c_list, s=80, alpha=0.8, edgecolors='none')
+m, b = np.polyfit(df['GDP_per_capita'], df['Happiness_Score'], 1)
+x_line = np.linspace(df['GDP_per_capita'].min(), df['GDP_per_capita'].max(), 100)
+ax2.plot(x_line, m*x_line + b, color='white', linewidth=1.5, linestyle='--', alpha=0.5)
+ax2.set_title('GDP vs Happiness', color='white', fontsize=11, pad=8)
+ax2.set_xlabel('GDP per Capita', color='#8b949e', fontsize=8)
+ax2.set_ylabel('Happiness Score', color='#8b949e', fontsize=8)
+ax2.tick_params(colors='white', labelsize=8)
+for spine in ax2.spines.values(): spine.set_visible(False)
+legend_patches = [mpatches.Patch(color=v, label=k) for k,v in region_colors.items()]
+ax2.legend(handles=legend_patches, fontsize=7, loc='lower right',
+           facecolor=CARD, edgecolor='none', labelcolor='white')
+
+# ── Plot 3: Happiness by Region Box ──────────────────────────
+ax3 = fig.add_subplot(3, 3, 3)
+ax3.set_facecolor(CARD)
+region_data = [df[df['Region']==r]['Happiness_Score'].values for r in ['Europe','Asia','Americas','Africa']]
+bp = ax3.boxplot(region_data, patch_artist=True,
+                 boxprops=dict(facecolor=ACCENT, alpha=0.6),
+                 medianprops=dict(color=GREEN, linewidth=2),
+                 whiskerprops=dict(color='white'),
+                 capprops=dict(color='white'),
+                 flierprops=dict(marker='o', color=YELLOW, markersize=5))
+ax3.set_xticklabels(['Europe','Asia','Americas','Africa'], color='white', fontsize=8)
+ax3.set_title('Happiness by Region', color='white', fontsize=11, pad=8)
+ax3.set_ylabel('Happiness Score', color='#8b949e', fontsize=8)
+ax3.tick_params(colors='white', labelsize=8)
+for spine in ax3.spines.values(): spine.set_visible(False)
+
+# ── Plot 4: Correlation Heatmap ───────────────────────────────
+ax4 = fig.add_subplot(3, 3, 4)
+ax4.set_facecolor(CARD)
+cols = ['Happiness_Score','GDP_per_capita','Social_Support','Healthy_Life_Exp']
+corr = df[cols].corr()
+mask = np.triu(np.ones_like(corr, dtype=bool), k=1)
+sns.heatmap(corr, annot=True, fmt='.2f', ax=ax4, cmap='Blues',
+            linewidths=0.5, linecolor='#0d1117',
+            annot_kws={'size':9, 'color':'white'})
+ax4.set_title('Correlation Heatmap', color='white', fontsize=11, pad=8)
+ax4.tick_params(colors='white', labelsize=8)
+ax4.set_xticklabels(['Happiness','GDP','Social','LifeExp'], color='white', fontsize=8, rotation=30)
+ax4.set_yticklabels(['Happiness','GDP','Social','LifeExp'], color='white', fontsize=8, rotation=0)
+
+# ── Plot 5: Social Support vs Happiness ──────────────────────
+ax5 = fig.add_subplot(3, 3, 5)
+ax5.set_facecolor(CARD)
+ax5.scatter(df['Social_Support'], df['Happiness_Score'],
+            c=df['Happiness_Score'], cmap='YlGn', s=90, alpha=0.9, edgecolors='none')
+m2, b2 = np.polyfit(df['Social_Support'], df['Happiness_Score'], 1)
+x2 = np.linspace(df['Social_Support'].min(), df['Social_Support'].max(), 100)
+ax5.plot(x2, m2*x2+b2, color=GREEN, linewidth=1.5, linestyle='--', alpha=0.7)
+ax5.set_title('Social Support vs Happiness', color='white', fontsize=11, pad=8)
+ax5.set_xlabel('Social Support', color='#8b949e', fontsize=8)
+ax5.set_ylabel('Happiness Score', color='#8b949e', fontsize=8)
+ax5.tick_params(colors='white', labelsize=8)
+for spine in ax5.spines.values(): spine.set_visible(False)
+
+# ── Plot 6: Life Expectancy Distribution ─────────────────────
+ax6 = fig.add_subplot(3, 3, 6)
+ax6.set_facecolor(CARD)
+ax6.hist(df['Healthy_Life_Exp'], bins=8, color=ACCENT, edgecolor=DARK, alpha=0.85)
+ax6.axvline(df['Healthy_Life_Exp'].mean(), color=YELLOW, linewidth=2, linestyle='--', label=f"Mean: {df['Healthy_Life_Exp'].mean():.1f}")
+ax6.set_title('Healthy Life Expectancy', color='white', fontsize=11, pad=8)
+ax6.set_xlabel('Years', color='#8b949e', fontsize=8)
+ax6.set_ylabel('Count', color='#8b949e', fontsize=8)
+ax6.tick_params(colors='white', labelsize=8)
+ax6.legend(fontsize=8, facecolor=CARD, edgecolor='none', labelcolor='white')
+for spine in ax6.spines.values(): spine.set_visible(False)
+
+# ── Plot 7: Bottom 5 vs Top 5 ────────────────────────────────
+ax7 = fig.add_subplot(3, 1, 3)
+ax7.set_facecolor(CARD)
+top5 = df.nlargest(5,'Happiness_Score')
+bot5 = df.nsmallest(5,'Happiness_Score')
+compare = pd.concat([top5, bot5])
+bar_colors = [GREEN]*5 + ['#ff7b72']*5
+bars2 = ax7.bar(compare['Country'], compare['Happiness_Score'], color=bar_colors, edgecolor='none', width=0.6)
+ax7.axhline(df['Happiness_Score'].mean(), color=YELLOW, linewidth=1.5,
+            linestyle='--', label=f'Global Mean: {df["Happiness_Score"].mean():.2f}')
+ax7.set_title('Top 5 vs Bottom 5 — Happiness Score Comparison', color='white', fontsize=12, pad=8)
+ax7.set_ylabel('Happiness Score', color='#8b949e', fontsize=9)
+ax7.tick_params(colors='white', labelsize=9)
+for spine in ax7.spines.values(): spine.set_visible(False)
+ax7.legend(fontsize=9, facecolor=CARD, edgecolor='none', labelcolor='white')
+for bar, score in zip(bars2, compare['Happiness_Score']):
+    ax7.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.05,
+             f'{score:.2f}', ha='center', color='white', fontsize=8)
+
+green_patch = mpatches.Patch(color=GREEN, label='Top 5 (Happiest)')
+red_patch = mpatches.Patch(color='#ff7b72', label='Bottom 5')
+ax7.legend(handles=[green_patch, red_patch], fontsize=9,
+           facecolor=CARD, edgecolor='none', labelcolor='white', loc='upper right')
+
+plt.tight_layout(rect=[0, 0, 1, 0.95])
+fig.patch.set_facecolor(DARK)
+plt.savefig('data_visualization_dashboard.png', dpi=150, bbox_inches='tight', facecolor=DARK)
+plt.show()
+print("✅ Dashboard saved as 'data_visualization_dashboard.png'")
+print("=" * 55)
